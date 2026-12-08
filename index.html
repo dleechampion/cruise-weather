@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cruise Weather Forecast</title>
-<meta name="claude:search" content="A retro early-2000s cable weather channel style forecast page for a three-day Bahamas cruise. Titled Let's Set Sail Forecast, it shows glossy blue panels, chunky weather icons, highs and lows, rain chances and wind gusts for each port day, a Merrytime Forecast summary and a scrolling ticker, refreshing to the latest forecast when opened. Like a vintage TV weather broadcast or local forecast screen.">
+<meta name="claude:search" content="A retro early-2000s cable weather channel style forecast page for a three-day Bahamas cruise. Titled Let's Set Sail Forecast, it shows glossy blue panels, chunky weather icons, highs and lows, rain chances and wind gusts for each port day, a Merrytime Forecast summary, a scrolling ticker and optional synthesized Christmas music, refreshing to the latest forecast when opened. Like a vintage TV weather broadcast or local forecast screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +36,7 @@ body{margin:0;color:var(--ink);font:16px/1.45 "Roboto Condensed","Arial Narrow",
 .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#aab;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
 .dot.live{background:#3dff6e;box-shadow:0 0 8px #3dff6e}.dot.old{background:var(--org)}.dot.wait{background:var(--yel);animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.3}}
-.status button{margin-left:auto;font:700 14px "Roboto Condensed",sans-serif;color:#1a0d00;background:linear-gradient(180deg,#ffe27a,#ffb000);border:2px solid #fff3c4;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+.status{flex-wrap:wrap}.status .btns{margin-left:auto;display:flex;gap:8px}.status button{font:700 14px "Roboto Condensed",sans-serif;color:#1a0d00;background:linear-gradient(180deg,#ffe27a,#ffb000);border:2px solid #fff3c4;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
 .status button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 <header class="top">
@@ -44,7 +44,7 @@ body{margin:0;color:var(--ink);font:16px/1.45 "Roboto Condensed","Arial Narrow",
   <div class="ttl"><h1>Let’s Set Sail Forecast</h1><p>Port Canaveral · Nassau · Castaway Cay — Dec 11–13</p></div>
   <div class="clock" id="clock"><b>--:--</b></div>
 </header>
-<div class="status"><span class="dot old" id="dot"></span><span id="stat">Showing saved forecast from Tue Dec 8, 6:09 PM ET</span><button type="button" id="refresh">Refresh</button></div>
+<div class="status"><span class="dot old" id="dot"></span><span id="stat">Showing saved forecast from Tue Dec 8, 6:09 PM ET</span><span class="btns"><button type="button" id="music" aria-pressed="false">♪ Music: Off</button><button type="button" id="refresh">Refresh</button></span></div>
 
 <style>
 .wrap{max-width:1100px;margin:0 auto;padding:12px max(4vw,12px) 18px}
@@ -273,6 +273,77 @@ render(SAVED.days,false,SAVED.when);
 $('dot').className='dot wait'; $('stat').textContent='Checking for the latest forecast…';
 $('refresh').addEventListener('click',update);
 update();
+
+// ---- Music: "Jingle Bells" (public domain, 1857), synthesized live in the browser ----
+const F={C2:65.41,D2:73.42,F2:87.31,G2:98,C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196,A3:220,B3:246.94,C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392};
+const HALF=['E4',1,'E4',1,'E4',2,'E4',1,'E4',1,'E4',2,'E4',1,'G4',1,'C4',1.5,'D4',.5,'E4',4,'F4',1,'F4',1,'F4',1.5,'F4',.5,'F4',1,'E4',1,'E4',1,'E4',.5,'E4',.5];
+const MEL=[...HALF,'E4',1,'D4',1,'D4',1,'E4',1,'D4',2,'G4',2,...HALF,'G4',1,'G4',1,'F4',1,'D4',1,'C4',4];
+const BARS=['C','C','C','C','F','C','G','G','C','C','C','C','F','C','G','C'];
+const PAD={C:['E3','G3','C4'],F:['F3','A3','C4'],G:['D3','G3','B3']};
+const BASS={C:['C2','G2'],F:['F2','C3'],G:['G2','D3']};
+const SPB=60/138, LOOP=64;
+const EV=[];
+{let t=0;for(let i=0;i<MEL.length;i+=2){EV.push([t,'m',MEL[i],MEL[i+1]]);t+=MEL[i+1];}}
+BARS.forEach((c,b)=>{const t0=b*4;EV.push([t0,'b',BASS[c][0]],[t0+2,'b',BASS[c][1]],[t0+1,'c',c],[t0+3,'c',c]);for(let k=0;k<4;k++)EV.push([t0+k,'s',.05],[t0+k+.5,'s',.022]);});
+EV.sort((a,b)=>a[0]-b[0]);
+
+let ac=null,master=null,noise=null,on=false,timer=null,idx=0,loopStart=0;
+let want=true; try{want=localStorage.getItem('cruiseMusic')!=='off';}catch(e){}
+
+function tone(freq,type,at,peak,len){
+ const o=ac.createOscillator(),g=ac.createGain();
+ o.type=type;o.frequency.value=freq;
+ g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(peak,at+0.012);g.gain.exponentialRampToValueAtTime(0.0001,at+len);
+ o.connect(g);g.connect(master);o.start(at);o.stop(at+len+0.05);
+}
+function bell(at,peak){
+ const src=ac.createBufferSource(),hp=ac.createBiquadFilter(),g=ac.createGain();
+ src.buffer=noise;hp.type='highpass';hp.frequency.value=7000;
+ g.gain.setValueAtTime(peak,at);g.gain.exponentialRampToValueAtTime(0.0001,at+0.09);
+ src.connect(hp);hp.connect(g);g.connect(master);src.start(at);src.stop(at+0.12);
+}
+function play(e,at){
+ if(e[1]==='m'){const len=e[3]*SPB+0.35;tone(F[e[2]],'sine',at,0.22,len);tone(F[e[2]]*4,'sine',at,0.03,0.25);}
+ else if(e[1]==='b'){tone(F[e[2]],'triangle',at,0.2,SPB*1.8);}
+ else if(e[1]==='c'){for(const n of PAD[e[2]])tone(F[n],'triangle',at,0.045,0.4);}
+ else bell(at,e[2]);
+}
+function sched(){
+ const ahead=ac.currentTime+0.25;
+ while(true){const e=EV[idx],at=loopStart+e[0]*SPB;if(at>ahead)break;if(at>=ac.currentTime-0.02)play(e,at);idx++;if(idx>=EV.length){idx=0;loopStart+=LOOP*SPB;}}
+}
+function runTimer(){clearInterval(timer);idx=0;loopStart=ac.currentTime+0.1;timer=setInterval(sched,50);}
+function setBtn(){$('music').textContent=on?'♪ Music: On':'♪ Music: Off';$('music').setAttribute('aria-pressed',on?'true':'false');}
+async function start(){
+ if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  ac=new AC();master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
+  noise=ac.createBuffer(1,ac.sampleRate*0.2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+ try{await ac.resume();}catch(e){}
+ if(ac.state!=='running')return false;
+ if(!on){on=true;runTimer();master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(0.6,ac.currentTime,0.3);}
+ setBtn();return true;
+}
+function stop(){
+ if(!on||!ac)return;on=false;
+ master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(0,ac.currentTime,0.12);
+ setTimeout(()=>{if(!on)clearInterval(timer);},400);setBtn();
+}
+$('music').addEventListener('click',()=>{
+ want=!on; try{localStorage.setItem('cruiseMusic',want?'on':'off');}catch(e){}
+ want?start():stop();
+});
+function firstTouch(e){
+ if(e.target&&e.target.closest&&e.target.closest('#music'))return;
+ if(want&&!on)start();
+}
+['click','touchend','keydown'].forEach(t=>document.addEventListener(t,firstTouch,{passive:true}));
+document.addEventListener('visibilitychange',()=>{
+ if(!ac||!on)return;
+ if(document.hidden){clearInterval(timer);ac.suspend().catch(()=>{});}
+ else ac.resume().then(runTimer).catch(()=>{});
+});
+setBtn();
+if(want)start();
 }
 </script>
 </body>
