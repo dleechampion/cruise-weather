@@ -69,7 +69,7 @@ body{margin:0;color:var(--ink);font:16px/1.45 "Roboto Condensed","Arial Narrow",
 .hl b{font-size:clamp(38px,10vw,48px);font-weight:900;line-height:1;text-shadow:3px 3px 0 #001440}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(0,10,50,.45);border-top:1px solid rgba(255,255,255,.2)}
 .stats div{padding:7px 4px;text-align:center;font-size:13px;color:#cfe0ff;line-height:1.2}
-.stats b{display:block;font-size:18px;color:#fff;white-space:nowrap}
+.stats b{display:block;font-size:18px;color:#fff;white-space:nowrap}.stats b.wnd{font-size:16px}
 .tip{padding:8px 12px 10px;font-size:14px;background:rgba(0,10,50,.6);border-top:1px solid rgba(255,255,255,.15)}
 .tip b{color:var(--yel)}
 </style>
@@ -185,10 +185,28 @@ function look(c){
 }
 const r=n=>Math.round(n);
 const CARD=['N','NE','E','SE','S','SW','W','NW'];
+const r5=n=>Math.max(0,Math.round(n/5)*5);
+// Daytime (8 AM-6 PM local) wind: middle half of the hourly speeds, rounded to 5 mph, like a TV forecast range
+function dayWind(j,date){
+ const h=j&&j.hourly; if(!h||!h.time||!h.wind_speed_10m) return {};
+ const sp=[];let x=0,y=0;
+ h.time.forEach((t,i)=>{if(t.slice(0,10)!==date)return;const hr=+t.slice(11,13);if(hr<8||hr>18)return;
+  const v=h.wind_speed_10m[i],dg=h.wind_direction_10m?h.wind_direction_10m[i]:null;if(v==null)return;sp.push(+v);
+  if(dg!=null){x+=v*Math.sin(dg*Math.PI/180);y+=v*Math.cos(dg*Math.PI/180);}});
+ if(!sp.length) return {};
+ sp.sort((a,b)=>a-b);const q=f=>sp[Math.min(sp.length-1,Math.floor(f*(sp.length-1)+.5))];
+ let lo=r5(q(.25)),hi=r5(q(.75));if(hi<lo)hi=lo;
+ const dir=(x||y)?((Math.atan2(x,y)*180/Math.PI)+360)%360:null;
+ return {wlo:lo,whi:hi,wdir:dir};
+}
+function windTxt(w){
+ const d=w.wdir==null?'':CARD[Math.round(w.wdir/45)%8]+' ';
+ if(w.whi<=0) return 'Calm';
+ return d+(w.wlo===w.whi?w.whi:(w.wlo||'0')+'\u2013'+w.whi)+' mph';
+}
 function windCell(w){
- if(w.wind==null) return '<b>'+r(w.gust)+' mph</b>Gusts';
- const d=w.dir==null?'':CARD[Math.round(((+w.dir%360)+360)%360/45)%8]+' ';
- return '<b>'+d+r(w.wind)+' mph</b>Wind';
+ if(w.wlo==null) return '<b>'+r(w.gust)+' mph</b>Gusts';
+ return '<b class="wnd">'+windTxt(w)+'</b>Daytime wind';
 }
 
 function tip(w){
@@ -196,14 +214,15 @@ function tip(w){
  if(w.code>=95) return '<b>Go early:</b> storms are hit-or-miss. Bring a dry bag and watch for lightning.';
  if(w.pop>=50) return '<b>Pack:</b> a rain jacket or poncho — showers look likely.';
  if(w.lo<62) return '<b>Pack:</b> a light jacket for the evening — it’ll dip to '+r(w.lo)+'°.';
- if(w.gust>=25) return '<b>Breezy:</b> gusts near '+r(w.gust)+' mph. Hats with a strap on deck.';
+ if((w.whi!=null?w.whi>=20:w.gust>=25)) return '<b>Breezy:</b> gusts near '+r(w.gust)+' mph. Hats with a strap on deck.';
  return '<b>Great day</b> to be outside. Sunscreen and water.';
 }
 function blurb(s,w){
  const l=look(w.code)[0].toLowerCase();
  let t=l.charAt(0).toUpperCase()+l.slice(1)+' with a high near '+r(w.hi)+'° and a low around '+r(w.lo)+'°. ';
  t+= w.pop<=10?'Rain chances are slim ('+r(w.pop)+'%). ':'A '+r(w.pop)+'% chance of rain'+(w.amt>0.05?', about '+w.amt.toFixed(2)+'" possible. ':'. ');
- t+= w.gust>=25?'Windy, with gusts up to '+r(w.gust)+' mph.':w.gust>=18?'Breezy, gusts around '+r(w.gust)+' mph.':'Light winds.';
+ if(w.wlo!=null) t+='Daytime winds '+windTxt(w)+(w.gust>=20?', gusting to '+r(w.gust)+' mph.':'.');
+ else t+= w.gust>=25?'Windy, with gusts up to '+r(w.gust)+' mph.':w.gust>=18?'Breezy, gusts around '+r(w.gust)+' mph.':'Light winds.';
  return t;
 }
 
@@ -238,8 +257,8 @@ function render(data,live,when){
 
 async function getLoc(lat,lon,tz,start,end){
  const u='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+
-  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max,wind_speed_10m_max,wind_direction_10m_dominant'+
-  '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone='+encodeURIComponent(tz)+'&start_date='+start+'&end_date='+end;
+  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max'+
+  '&hourly=wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone='+encodeURIComponent(tz)+'&start_date='+start+'&end_date='+end;
  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),8000);
  try{const res=await fetch(u,{signal:ctl.signal}); if(!res.ok) throw new Error(res.status); return await res.json();}
  finally{clearTimeout(t);}
@@ -247,7 +266,8 @@ async function getLoc(lat,lon,tz,start,end){
 function pick(j,date){
  const d=j&&j.daily; if(!d||!d.time) return null;
  const i=d.time.indexOf(date); if(i<0||d.temperature_2m_max[i]==null) return null;
- return {code:+d.weather_code[i],hi:+d.temperature_2m_max[i],lo:+d.temperature_2m_min[i],pop:+(d.precipitation_probability_max[i]??0),gust:+(d.wind_gusts_10m_max[i]??0),wind:d.wind_speed_10m_max?.[i]??null,dir:d.wind_direction_10m_dominant?.[i]??null,amt:+(d.precipitation_sum[i]??0)};
+ const dw=dayWind(j,date);
+ return {...dw,code:+d.weather_code[i],hi:+d.temperature_2m_max[i],lo:+d.temperature_2m_min[i],pop:+(d.precipitation_probability_max[i]??0),gust:+(d.wind_gusts_10m_max[i]??0),amt:+(d.precipitation_sum[i]??0)};
 }
 
 async function update(){
