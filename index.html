@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cruise Weather Forecast</title>
+<meta name="claude:search" content="A retro early-2000s cable weather channel style forecast page for a three-day Bahamas cruise. Titled Let's Set Sail Forecast, it shows glossy blue panels, chunky weather icons, highs and lows, rain chances and wind gusts for each port day, a Merrytime Forecast summary and a scrolling ticker, refreshing to the latest forecast when opened. Like a vintage TV weather broadcast or local forecast screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful nostalgia, a TV weather broadcast circa 2002
+   IDEA: the cable channel's "Extended Forecast" screen, one panel per port day
+   PICTURE: glossy beveled panels with chunky clip-art weather icons
+   COLOUR and TYPE: deep broadcast blue, sky gradient, yellow day labels, white condensed type
+   LAYOUT: header bar, 3 panels (stacked on phone), Merrytime text, crawl ticker */
+:root{color-scheme:dark;--navy:#06205e;--blue:#1d4fb8;--sky:#4f8de8;--yel:#ffd83a;--org:#ff8a1c;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.45 "Roboto Condensed","Arial Narrow",Arial,sans-serif;overflow-x:clip;
+ background:linear-gradient(180deg,#0a2a78 0%,#2a62c9 45%,#6fa6f0 100%) fixed;min-height:100vh;padding-bottom:64px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:stretch;background:linear-gradient(180deg,#123c9c,#06205e);border-bottom:3px solid var(--yel);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.logo{flex:none;display:grid;place-items:center;width:64px;background:linear-gradient(160deg,#3f86ff,#0a3aa8);border-right:2px solid rgba(255,255,255,.35);font-weight:900;font-size:13px;line-height:1;text-align:center;padding:6px;letter-spacing:.02em}
+.logo b{display:block;font-size:22px;color:var(--yel);text-shadow:2px 2px 0 #001a55}
+.ttl{padding:10px 14px;flex:1}
+.ttl h1{margin:0;font-size:clamp(22px,6vw,34px);font-weight:900;line-height:1.05;text-shadow:2px 2px 0 #001440}
+.ttl p{margin:2px 0 0;font-size:14px;color:#cfe0ff}
+.clock{flex:none;align-self:center;padding:0 14px;text-align:right;font-size:13px;color:#cfe0ff;line-height:1.2}
+.clock b{display:block;font-size:18px;color:#fff;white-space:nowrap}
+@media(max-width:480px){.clock{display:none}}
+.status{display:flex;align-items:center;gap:8px;max-width:1100px;margin:12px auto 0;padding:0 max(4vw,12px);font-size:14px;font-weight:700;text-shadow:1px 1px 0 #00205a}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:#aab;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.dot.live{background:#3dff6e;box-shadow:0 0 8px #3dff6e}.dot.old{background:var(--org)}.dot.wait{background:var(--yel);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.status button{margin-left:auto;font:700 14px "Roboto Condensed",sans-serif;color:#1a0d00;background:linear-gradient(180deg,#ffe27a,#ffb000);border:2px solid #fff3c4;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+.status button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+<header class="top">
+  <div class="logo"><span>THE<b>SEA</b>WX</span></div>
+  <div class="ttl"><h1>Let’s Set Sail Forecast</h1><p>Port Canaveral · Nassau · Castaway Cay — Dec 11–13</p></div>
+  <div class="clock" id="clock"><b>--:--</b></div>
+</header>
+<div class="status"><span class="dot old" id="dot"></span><span id="stat">Showing saved forecast from Tue Dec 8, 6:09 PM ET</span><button type="button" id="refresh">Refresh</button></div>
+
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:12px max(4vw,12px) 18px}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.days{grid-template-columns:minmax(0,1fr)}}
+.pan{position:relative;border-radius:10px;overflow:hidden;border:2px solid #9cc2ff;
+ background:linear-gradient(180deg,#3b78e0 0%,#1a4bb3 48%,#0f3b9a 52%,#082d80 100%);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,30,.5)}
+.pan::before{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.04));pointer-events:none}
+.dh{background:linear-gradient(180deg,#0b2a72,#051a4e);padding:8px 12px;border-bottom:2px solid #6fa0f5;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dh .d{color:var(--yel);font-weight:900;font-size:24px;text-shadow:2px 2px 0 #000;letter-spacing:.02em}
+.dh .dt{font-size:14px;color:#cfe0ff;white-space:nowrap}
+.loc{padding:8px 12px 0;font-weight:700;font-size:17px;text-shadow:1px 1px 0 #001440}
+.loc small{display:block;font-weight:400;font-size:13px;color:#d6e5ff}
+.mid{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:6px;padding:4px 12px 6px}
+.mid svg{width:120px;height:100px;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.45))}
+.cond{font-size:20px;font-weight:700;line-height:1.1;text-shadow:2px 2px 0 #001440}
+.hl{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid rgba(255,255,255,.25)}
+.hl div{padding:6px 12px;text-align:center}
+.hl span{display:block;font-size:13px;font-weight:700;letter-spacing:.04em}
+.hl .hi span{color:var(--org)}.hl .lo span{color:#9fd0ff}
+.hl b{font-size:clamp(38px,10vw,48px);font-weight:900;line-height:1;text-shadow:3px 3px 0 #001440}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(0,10,50,.45);border-top:1px solid rgba(255,255,255,.2)}
+.stats div{padding:7px 4px;text-align:center;font-size:13px;color:#cfe0ff;line-height:1.2}
+.stats b{display:block;font-size:18px;color:#fff;white-space:nowrap}
+.tip{padding:8px 12px 10px;font-size:14px;background:rgba(0,10,50,.6);border-top:1px solid rgba(255,255,255,.15)}
+.tip b{color:var(--yel)}
+</style>
+<main class="wrap">
+  <section class="days" id="days" aria-label="Forecast by port day"><article class="pan">
+  <div class="dh"><span class="d">FRI</span><span class="dt">Dec 11</span></div>
+  <div class="loc">Port Canaveral, FL<small>Embarkation day</small></div>
+  <div class="mid"><svg viewBox="0 0 120 100" role="img" aria-label="Sunny"><use href="#i-sun"/></svg><div class="cond">Sunny</div></div>
+  <div class="hl"><div class="hi"><span>HIGH</span><b>63°</b></div><div class="lo"><span>LOW</span><b>54°</b></div></div>
+  <div class="stats"><div><b>0%</b>Rain</div><div><b>25 mph</b>Gusts</div><div><b>0.00"</b>Rain amt</div></div>
+  <div class="tip"><b>Pack:</b> a light jacket for the evening — it’ll dip to 54°.</div></article><article class="pan">
+  <div class="dh"><span class="d">SAT</span><span class="dt">Dec 12</span></div>
+  <div class="loc">Nassau, Bahamas<small>Port day</small></div>
+  <div class="mid"><svg viewBox="0 0 120 100" role="img" aria-label="Partly Cloudy"><use href="#i-pc"/></svg><div class="cond">Partly Cloudy</div></div>
+  <div class="hl"><div class="hi"><span>HIGH</span><b>78°</b></div><div class="lo"><span>LOW</span><b>74°</b></div></div>
+  <div class="stats"><div><b>10%</b>Rain</div><div><b>22 mph</b>Gusts</div><div><b>0.00"</b>Rain amt</div></div>
+  <div class="tip"><b>Great day</b> to be outside. Sunscreen and water.</div></article><article class="pan">
+  <div class="dh"><span class="d">SUN</span><span class="dt">Dec 13</span></div>
+  <div class="loc">Castaway Cay<small>Disney’s private island</small></div>
+  <div class="mid"><svg viewBox="0 0 120 100" role="img" aria-label="Scattered T-Storms"><use href="#i-storm"/></svg><div class="cond">Scattered T-Storms</div></div>
+  <div class="hl"><div class="hi"><span>HIGH</span><b>79°</b></div><div class="lo"><span>LOW</span><b>77°</b></div></div>
+  <div class="stats"><div><b>30%</b>Rain</div><div><b>28 mph</b>Gusts</div><div><b>0.07"</b>Rain amt</div></div>
+  <div class="tip"><b>Go early:</b> storms are hit-or-miss. Bring a dry bag and watch for lightning.</div></article></section>
+
+<style>
+.lf{margin-top:18px;border-radius:10px;overflow:hidden;border:2px solid #9cc2ff;background:rgba(4,22,80,.82);box-shadow:0 6px 14px rgba(0,0,30,.5)}
+.lf h2{margin:0;padding:8px 14px;font-size:22px;font-weight:900;background:linear-gradient(90deg,var(--org),#ffb347);color:#1a0d00;text-shadow:1px 1px 0 rgba(255,255,255,.4)}
+.lf ul{list-style:none;margin:0;padding:6px 14px 10px}
+.lf li{padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.25)}
+.lf li:last-child{border:0}
+.lf li b{color:var(--yel)}
+.ret{margin-top:18px;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:rgba(60,0,0,.45);border:2px solid #ff9a6b}
+.ret svg{flex:none;width:72px;height:60px}
+.ret p{margin:0;font-size:15px}
+.ret b{color:var(--yel)}
+.note{margin:14px 2px 0;font-size:13px;color:#eaf2ff;text-shadow:1px 1px 0 #00205a}
+</style>
+  <section class="lf">
+    <h2>Merrytime Forecast</h2>
+    <ul id="merry"><li><b>Fri — Port Canaveral:</b> Sunny with a high near 63° and a low around 54°. Rain chances are slim (0%). Windy, with gusts up to 25 mph.</li><li><b>Sat — Nassau:</b> Partly cloudy with a high near 78° and a low around 74°. Rain chances are slim (10%). Breezy, gusts around 22 mph.</li><li><b>Sun — Castaway Cay:</b> Scattered t-storms with a high near 79° and a low around 77°. A 30% chance of rain, about 0.07&quot; possible. Windy, with gusts up to 28 mph.</li></ul>
+  </section>
+
+  <div class="ret" id="ret"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#i-storm"/></svg><p><b>Mon Dec 14 at Port Canaveral</b> (typical return day): scattered t-storms, 85% chance of rain, about 1.75", high 72°. Pack rain gear in your carry-off bag.</p></div>
+
+  <p class="note" id="note">Saved forecast from Tue Dec 8. For live updates, open this page in Safari or Chrome — previews in the Files app don’t refresh.</p>
+</main>
+
+<style>
+.crawl{position:fixed;left:0;right:0;bottom:0;display:flex;height:44px;background:linear-gradient(180deg,#0a2a78,#031443);border-top:3px solid var(--yel);box-shadow:0 -3px 10px rgba(0,0,0,.4);z-index:5}
+.crawl .tag{flex:none;display:grid;place-items:center;padding:0 12px;background:var(--org);color:#1a0d00;font-weight:900;font-size:15px}
+.crawl .lane{flex:1;overflow:hidden;position:relative}
+.crawl .txt{position:absolute;white-space:nowrap;top:50%;transform:translate(100vw,-50%);font-size:17px;font-weight:700;animation:crawl 38s linear infinite}
+@keyframes crawl{to{transform:translate(-100%,-50%)}}
+@media (prefers-reduced-motion:reduce){.crawl .txt{position:static;transform:none;white-space:normal;font-size:13px;padding:4px 8px}.crawl{height:auto}}
+</style>
+<div class="crawl" aria-hidden="true">
+  <div class="tag">WX</div>
+  <div class="lane"><div class="txt" id="crawl">FRI PORT CANAVERAL: SUNNY, HI 63 · LO 54 · RAIN 0%  ★  SAT NASSAU: PARTLY CLOUDY, HI 78 · LO 74 · RAIN 10%  ★  SUN CASTAWAY CAY: SCATTERED T-STORMS, HI 79 · LO 77 · RAIN 30%  ★  MON PORT CANAVERAL: SCATTERED T-STORMS, HI 72 · LO 65 · RAIN 85%  ★  HAVE A MAGICAL VOYAGE!</div></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="gSun" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff7b0"/><stop offset=".45" stop-color="#ffd21f"/><stop offset="1" stop-color="#ff8a00"/></radialGradient>
+    <linearGradient id="gCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c8dc"/></linearGradient>
+    <linearGradient id="gDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6b8"/><stop offset="1" stop-color="#4c5668"/></linearGradient>
+    <linearGradient id="gBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff58a"/><stop offset="1" stop-color="#ffb000"/></linearGradient>
+    <g id="rays" stroke="#ffb400" stroke-width="5" stroke-linecap="round">
+      <line x1="0" y1="-34" x2="0" y2="-44"/><line x1="0" y1="34" x2="0" y2="44"/><line x1="-34" y1="0" x2="-44" y2="0"/><line x1="34" y1="0" x2="44" y2="0"/>
+      <line x1="24" y1="24" x2="31" y2="31"/><line x1="-24" y1="-24" x2="-31" y2="-31"/><line x1="24" y1="-24" x2="31" y2="-31"/><line x1="-24" y1="24" x2="-31" y2="31"/>
+    </g>
+    <path id="cloud" d="M22 70 a16 16 0 0 1 4-31 a22 22 0 0 1 41-8 a17 17 0 0 1 28 12 a14 14 0 0 1 1 27 z"/>
+    <g id="drops" stroke="#7fd0ff" stroke-width="4" stroke-linecap="round"><line x1="34" y1="72" x2="29" y2="84"/><line x1="56" y1="72" x2="51" y2="84"/><line x1="78" y1="72" x2="73" y2="84"/><line x1="45" y1="86" x2="41" y2="96"/><line x1="67" y1="86" x2="63" y2="96"/></g>
+    <symbol id="i-sun" viewBox="0 0 120 100"><g transform="translate(60 50)"><use href="#rays"/><circle r="27" fill="url(#gSun)" stroke="#e07000" stroke-width="2"/><ellipse cx="-8" cy="-10" rx="10" ry="6" fill="#fff" opacity=".55"/></g></symbol>
+    <symbol id="i-pc" viewBox="0 0 120 100"><g transform="translate(46 38) scale(.8)"><use href="#rays"/><circle r="27" fill="url(#gSun)" stroke="#e07000" stroke-width="2"/></g><g transform="translate(14 14)"><use href="#cloud" fill="url(#gCloud)" stroke="#7f93b0" stroke-width="2"/></g></symbol>
+    <symbol id="i-cloud" viewBox="0 0 120 100"><g transform="translate(22 -2) scale(.8)"><use href="#cloud" fill="url(#gDark)" stroke="#2f3746" stroke-width="2"/></g><g transform="translate(8 12)"><use href="#cloud" fill="url(#gCloud)" stroke="#7f93b0" stroke-width="2"/></g></symbol>
+    <symbol id="i-rain" viewBox="0 0 120 100"><g transform="translate(10 -6)"><use href="#cloud" fill="url(#gDark)" stroke="#2f3746" stroke-width="2"/></g><use href="#drops"/></symbol>
+    <symbol id="i-storm" viewBox="0 0 120 100"><g transform="translate(10 -6)"><use href="#cloud" fill="url(#gDark)" stroke="#2f3746" stroke-width="2"/></g><path d="M58 60 L44 82 L56 82 L48 100 L72 72 L60 72 L68 60 Z" fill="url(#gBolt)" stroke="#c47a00" stroke-width="2" stroke-linejoin="round"/><g stroke="#7fd0ff" stroke-width="4" stroke-linecap="round"><line x1="32" y1="72" x2="27" y2="84"/><line x1="86" y1="72" x2="81" y2="84"/><line x1="96" y1="68" x2="92" y2="78"/></g></symbol>
+  </defs>
+</svg>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Itinerary
+const STOPS=[
+ {key:'pc',date:'2026-12-11',d:'FRI',dt:'Dec 11',port:'Port Canaveral, FL',short:'PORT CANAVERAL',sub:'Embarkation day',lat:28.4058,lon:-80.6044,tz:'America/New_York'},
+ {key:'na',date:'2026-12-12',d:'SAT',dt:'Dec 12',port:'Nassau, Bahamas',short:'NASSAU',sub:'Port day',lat:25.0781,lon:-77.3431,tz:'America/Nassau'},
+ {key:'cc',date:'2026-12-13',d:'SUN',dt:'Dec 13',port:'Castaway Cay',short:'CASTAWAY CAY',sub:'Disney’s private island',lat:26.0833,lon:-77.5333,tz:'America/Nassau'}
+];
+const RET={key:'pc',date:'2026-12-14',d:'MON',dt:'Dec 14',port:'Port Canaveral',short:'PORT CANAVERAL',lat:28.4058,lon:-80.6044,tz:'America/New_York'};
+
+// Saved forecast (pulled Tue Dec 8, 6 PM ET) — shown if a live update can't load
+const SAVED={when:'Tue Dec 8, 6:09 PM ET',days:{
+ '2026-12-11':{code:0,hi:63,lo:54,pop:0,gust:25,amt:0},
+ '2026-12-12':{code:2,hi:78,lo:74,pop:10,gust:22,amt:0},
+ '2026-12-13':{code:95,hi:79,lo:77,pop:30,gust:28,amt:0.07},
+ '2026-12-14':{code:95,hi:72,lo:65,pop:85,gust:24,amt:1.75}}};
+
+// WMO weather codes -> label + icon
+function look(c){
+ if(c===0) return ['Sunny','i-sun'];
+ if(c===1) return ['Mostly Sunny','i-pc'];
+ if(c===2) return ['Partly Cloudy','i-pc'];
+ if(c===3) return ['Cloudy','i-cloud'];
+ if(c===45||c===48) return ['Foggy','i-cloud'];
+ if(c>=51&&c<=57) return ['Drizzle','i-rain'];
+ if(c>=61&&c<=67) return ['Rain','i-rain'];
+ if(c>=80&&c<=82) return ['Showers','i-rain'];
+ if(c>=95) return ['Scattered T-Storms','i-storm'];
+ return ['Mixed Clouds','i-cloud'];
+}
+const r=n=>Math.round(n);
+
+function tip(w){
+ const l=look(w.code)[0];
+ if(w.code>=95) return '<b>Go early:</b> storms are hit-or-miss. Bring a dry bag and watch for lightning.';
+ if(w.pop>=50) return '<b>Pack:</b> a rain jacket or poncho — showers look likely.';
+ if(w.lo<62) return '<b>Pack:</b> a light jacket for the evening — it’ll dip to '+r(w.lo)+'°.';
+ if(w.gust>=25) return '<b>Breezy:</b> gusts near '+r(w.gust)+' mph. Hats with a strap on deck.';
+ return '<b>Great day</b> to be outside. Sunscreen and water.';
+}
+function blurb(s,w){
+ const l=look(w.code)[0].toLowerCase();
+ let t=l.charAt(0).toUpperCase()+l.slice(1)+' with a high near '+r(w.hi)+'° and a low around '+r(w.lo)+'°. ';
+ t+= w.pop<=10?'Rain chances are slim ('+r(w.pop)+'%). ':'A '+r(w.pop)+'% chance of rain'+(w.amt>0.05?', about '+w.amt.toFixed(2)+'" possible. ':'. ');
+ t+= w.gust>=25?'Windy, with gusts up to '+r(w.gust)+' mph.':w.gust>=18?'Breezy, gusts around '+r(w.gust)+' mph.':'Light winds.';
+ return t;
+}
+
+function render(data,live,when){
+ $('days').innerHTML=STOPS.map(s=>{
+  const w=data[s.date]; if(!w) return '';
+  const [cond,icon]=look(w.code);
+  return `<article class="pan">
+  <div class="dh"><span class="d">${s.d}</span><span class="dt">${s.dt}</span></div>
+  <div class="loc">${esc(s.port)}<small>${esc(s.sub)}</small></div>
+  <div class="mid"><svg viewBox="0 0 120 100" role="img" aria-label="${cond}"><use href="#${icon}"/></svg><div class="cond">${cond}</div></div>
+  <div class="hl"><div class="hi"><span>HIGH</span><b>${r(w.hi)}°</b></div><div class="lo"><span>LOW</span><b>${r(w.lo)}°</b></div></div>
+  <div class="stats"><div><b>${r(w.pop)}%</b>Rain</div><div><b>${r(w.gust)} mph</b>Gusts</div><div><b>${w.amt.toFixed(2)}"</b>Rain amt</div></div>
+  <div class="tip">${tip(w)}</div></article>`;}).join('');
+
+ $('merry').innerHTML=STOPS.filter(s=>data[s.date]).map(s=>`<li><b>${s.d.charAt(0)+s.d.slice(1).toLowerCase()} — ${esc(s.port.split(',')[0])}:</b> ${esc(blurb(s,data[s.date]))}</li>`).join('');
+
+ const rw=data[RET.date];
+ if(rw){const [c,i]=look(rw.code);
+  $('ret').style.display='';
+  $('ret').innerHTML=`<svg viewBox="0 0 120 100" aria-hidden="true"><use href="#${i}"/></svg><p><b>Mon Dec 14 at Port Canaveral</b> (typical return day): ${c.toLowerCase()}, ${r(rw.pop)}% chance of rain${rw.amt>0.05?', about '+rw.amt.toFixed(2)+'"':''}, high ${r(rw.hi)}°.${rw.pop>=50?' Pack rain gear in your carry-off bag.':''}</p>`;
+ } else $('ret').style.display='none';
+
+ $('crawl').textContent=STOPS.concat([RET]).filter(s=>data[s.date]).map(s=>{const w=data[s.date];return s.d+' '+s.short+': '+look(w.code)[0].toUpperCase()+', HI '+r(w.hi)+' · LO '+r(w.lo)+' · RAIN '+r(w.pop)+'%';}).join('  ★  ')+'  ★  HAVE A MAGICAL VOYAGE!';
+
+ $('dot').className='dot '+(live?'live':'old');
+ $('stat').textContent=live?'Live forecast · updated '+when:'Showing saved forecast from '+when;
+ $('note').textContent=live
+  ?'Forecast from Open-Meteo, refreshed each time this page opens. Forecasts several days out can shift — tap Refresh the night before each stop.'
+  :'Couldn’t reach the live forecast service from here, so this is the last saved forecast. Open the downloaded .html file in your phone’s browser to get live updates.';
+}
+
+async function getLoc(lat,lon,tz,start,end){
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+
+  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max'+
+  '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone='+encodeURIComponent(tz)+'&start_date='+start+'&end_date='+end;
+ const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),8000);
+ try{const res=await fetch(u,{signal:ctl.signal}); if(!res.ok) throw new Error(res.status); return await res.json();}
+ finally{clearTimeout(t);}
+}
+function pick(j,date){
+ const d=j&&j.daily; if(!d||!d.time) return null;
+ const i=d.time.indexOf(date); if(i<0||d.temperature_2m_max[i]==null) return null;
+ return {code:+d.weather_code[i],hi:+d.temperature_2m_max[i],lo:+d.temperature_2m_min[i],pop:+(d.precipitation_probability_max[i]??0),gust:+(d.wind_gusts_10m_max[i]??0),amt:+(d.precipitation_sum[i]??0)};
+}
+
+async function update(){
+ $('dot').className='dot wait'; $('stat').textContent='Checking for the latest forecast…';
+ try{
+  const [pc,na,cc]=await Promise.all([
+   getLoc(28.4058,-80.6044,'America/New_York','2026-12-11','2026-12-14'),
+   getLoc(25.0781,-77.3431,'America/Nassau','2026-12-12','2026-12-12'),
+   getLoc(26.0833,-77.5333,'America/Nassau','2026-12-13','2026-12-13')]);
+  const data={'2026-12-11':pick(pc,'2026-12-11'),'2026-12-12':pick(na,'2026-12-12'),'2026-12-13':pick(cc,'2026-12-13'),'2026-12-14':pick(pc,'2026-12-14')};
+  // keep saved values for any day the live feed didn't return
+  let got=0; for(const k in data){ if(data[k]) got++; else data[k]=SAVED.days[k]; }
+  if(!got) throw new Error('empty');
+  const when=new Date().toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  render(data,true,when);
+ }catch(e){ render(SAVED.days,false,SAVED.when); }
+}
+
+function tick(){const n=new Date();$('clock').innerHTML='<b>'+n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</b>'+n.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});}
+tick(); setInterval(tick,30000);
+
+render(SAVED.days,false,SAVED.when);
+$('dot').className='dot wait'; $('stat').textContent='Checking for the latest forecast…';
+$('refresh').addEventListener('click',update);
+update();
+}
+</script>
+</body>
+</html>
