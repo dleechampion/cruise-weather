@@ -314,11 +314,28 @@ function sched(){
 }
 function runTimer(){clearInterval(timer);idx=0;loopStart=ac.currentTime+0.1;timer=setInterval(sched,50);}
 function setBtn(){$('music').textContent=on?'♪ Music: On':'♪ Music: Off';$('music').setAttribute('aria-pressed',on?'true':'false');}
-async function start(){
+// iOS: route Web Audio as media playback so the ringer/silent switch doesn't mute it
+let unlockEl=null;
+function silentWav(){
+ const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+ w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+ for(let i=0;i<n;i++)v.setUint8(44+i,128);
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function unlockIOS(){
+ try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+ try{if(!unlockEl){unlockEl=new Audio(silentWav());unlockEl.loop=true;unlockEl.setAttribute('playsinline','');}
+  const p=unlockEl.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+}
+async function start(gesture){
+ if(gesture)unlockIOS();
  if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
   ac=new AC();master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
   noise=ac.createBuffer(1,ac.sampleRate*0.2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
- try{await ac.resume();}catch(e){}
+ const rp=ac.resume();
+ if(gesture){try{const sb=ac.createBufferSource();sb.buffer=ac.createBuffer(1,1,22050);sb.connect(ac.destination);sb.start(0);}catch(e){}}
+ try{await rp;}catch(e){}
  if(ac.state!=='running')return false;
  if(!on){on=true;runTimer();master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(0.6,ac.currentTime,0.3);}
  setBtn();return true;
@@ -330,17 +347,17 @@ function stop(){
 }
 $('music').addEventListener('click',()=>{
  want=!on; try{localStorage.setItem('cruiseMusic',want?'on':'off');}catch(e){}
- want?start():stop();
+ if(want)start(true);else{stop();try{unlockEl&&unlockEl.pause();}catch(e){}}
 });
 function firstTouch(e){
  if(e.target&&e.target.closest&&e.target.closest('#music'))return;
- if(want&&!on)start();
+ if(want&&!on)start(true);
 }
 ['click','touchend','keydown'].forEach(t=>document.addEventListener(t,firstTouch,{passive:true}));
 document.addEventListener('visibilitychange',()=>{
  if(!ac||!on)return;
  if(document.hidden){clearInterval(timer);ac.suspend().catch(()=>{});}
- else ac.resume().then(runTimer).catch(()=>{});
+ else{try{unlockEl&&unlockEl.play().catch(()=>{});}catch(e){}ac.resume().then(runTimer).catch(()=>{});}
 });
 setBtn();
 if(want)start();
